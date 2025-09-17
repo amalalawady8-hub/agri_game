@@ -2,7 +2,7 @@ import streamlit as st
 from datetime import datetime
 import pandas as pd
 import numpy as np
-import plotly.express as px # type: ignore
+import plotly.express as px  # type: ignore
 from data_fetch import fetch_power_timeseries, load_sample_ndvi, load_sample_smap
 from game_engine import FarmGame
 import json, os
@@ -37,7 +37,6 @@ with tabs[0]:
         st.session_state['smap_df'] = smap_df.to_dict(orient='list')
         st.rerun()
 
-
     if 'power_df' in st.session_state:
         power_df = pd.DataFrame(st.session_state['power_df'])
         st.subheader("مُلخّص POWER")
@@ -65,7 +64,7 @@ with tabs[1]:
         elif preset == "Heatwave Season":
             power_df['T2M'] = power_df['T2M'] + 4.0
 
-        if 'farm' not in st.session_state:
+        if 'farm_obj' not in st.session_state:
             st.session_state['farm_obj'] = FarmGame(0,0,power_df,ndvi_df,smap_df,starting_budget=1000)
             st.session_state['history'] = []
         farm = st.session_state['farm_obj']
@@ -95,26 +94,26 @@ with tabs[1]:
         slot_name = st.text_input("اسم الحفظ", value="my_save_1")
         if st.button("Save game"):
             payload = {
-                'power_df': power_df.to_dict(orient='list'),
-                'ndvi_df': ndvi_df.to_dict(orient='list'),
-                'smap_df': smap_df.to_dict(orient='list'),
+                'power_df': power_df.to_dict(orient='records'),
+                'ndvi_df': ndvi_df.to_dict(orient='records'),
+                'smap_df': smap_df.to_dict(orient='records'),
                 'history': st.session_state.get('history', [])
             }
             fname = os.path.join(SAVE_DIR, f"{slot_name}.json")
-            with open(fname, 'w') as f:
-                json.dump(payload, f)
+            with open(fname, 'w', encoding="utf-8") as f:
+                json.dump(payload, f, ensure_ascii=False, indent=2)
             st.success(f"Saved to {fname}")
         if st.button("Load game"):
             fname = os.path.join(SAVE_DIR, f"{slot_name}.json")
             if os.path.exists(fname):
-                with open(fname) as f:
+                with open(fname, encoding="utf-8") as f:
                     payload = json.load(f)
-                st.session_state['power_df'] = payload['power_df']
-                st.session_state['ndvi_df'] = payload['ndvi_df']
-                st.session_state['smap_df'] = payload['smap_df']
+                st.session_state['power_df'] = pd.DataFrame(payload['power_df']).to_dict(orient='list')
+                st.session_state['ndvi_df'] = pd.DataFrame(payload['ndvi_df']).to_dict(orient='list')
+                st.session_state['smap_df'] = pd.DataFrame(payload['smap_df']).to_dict(orient='list')
                 st.session_state['history'] = payload.get('history', [])
                 st.success(f"Loaded {fname}")
-                st.experimental_rerun()
+                st.rerun()
             else:
                 st.error("لم يتم العثور على ملف الحفظ.")
 
